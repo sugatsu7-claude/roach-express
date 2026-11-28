@@ -28,7 +28,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
   color-scheme:light;
 }
 *{box-sizing:border-box}
-html,body{min-height:100%;overflow-x:hidden}
+html,body{min-height:100%;overflow-x:hidden;touch-action:manipulation}
 [hidden]{display:none!important}
 body{
   margin:0;font-family:var(--f-body);color:var(--ink);font-size:15px;line-height:1.6;
@@ -145,6 +145,17 @@ textarea{resize:vertical;min-height:70px}
 .who dd{margin:0;font-weight:700}
 .footer{text-align:center;font-size:12px;color:var(--ink);opacity:.7}
 .linkish{background:none;border:0;color:var(--ink);text-decoration:underline;padding:4px;font-size:14px}
+.mine-item{border-top:2px dashed var(--rule);padding:12px 0}
+.mine-item:first-child{border-top:0}
+.mine-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mine-top b{font-size:16px}
+.mine-meta{font-size:12px;color:var(--ink-2)}
+.mine-st{font-size:13px;font-weight:700;margin:4px 0 8px}
+.mine-st.done{color:var(--mint)}
+.mine-st.wait{color:var(--ink-2)}
+.mine-btns{display:flex;gap:8px;flex-wrap:wrap}
+.mine-btns .btn{flex:1 1 0;min-width:0;padding:8px 10px;font-size:14px}
+.mine-item .toast{min-height:0}
 @media (prefers-reduced-motion:reduce){.parcel.shake,.antenna{animation:none}.stamp{animation:none}}
 </style>
 </head>
@@ -172,6 +183,7 @@ textarea{resize:vertical;min-height:70px}
       <button class="btn ghost" id="goReceipt">查签收回执</button>
     </div>
     <button class="linkish" id="goTry">先自己打一局试试 →</button>
+    <button class="linkish" id="goMine">📋 我寄出的快递<span id="mineCount"></span></button>
   </div>
   <p class="footer">内测期免费寄送 · 全程虚拟蟑螂 · 无声音 · 收件人可随时退出</p>
 </section>
@@ -338,6 +350,20 @@ textarea{resize:vertical;min-height:70px}
 </section>
 
 <!-- RECEIPT VIEW -->
+<section data-screen="mine" class="wrap" hidden>
+  <div class="slip">
+    <div class="slip-head"><h2>我寄出的快递</h2><span class="mono" id="mineN"></span></div>
+    <p class="note">只存在这台手机的这个浏览器里。朋友把签收单链接发回来、你点开之后，这里会自动变成「已签收」。</p>
+    <div id="mineList"></div>
+    <p class="note" id="mineEmpty">还没寄过。去寄一箱吧。</p>
+  </div>
+  <div class="slip">
+    <button class="btn tape" id="mineMake">📦 再寄一箱</button>
+    <button class="btn ghost" data-back>回首页</button>
+    <button class="linkish" id="mineClear">清空记录</button>
+  </div>
+</section>
+
 <section data-screen="rview" class="wrap" hidden>
   <div class="slip">
     <div class="slip-head"><h2>快递签收反馈</h2><span class="mono" id="rvNo"></span></div>
@@ -447,6 +473,36 @@ $('#goTry').onclick = () => {
 };
 $('#doPreview').onclick = () => { mode = 'preview'; gift = readMake(); startPlay(false); };
 
+/* ---------- 我寄出的快递（只存本机浏览器）---------- */
+const MINE_KEY = 'roachExpress.sent.v1';
+function mineLoad(){ try{ const a = JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+function mineSave(a){ try{ localStorage.setItem(MINE_KEY, JSON.stringify(a.slice(0, 50))); }catch(e){} }
+function mineCount(){ const n = mineLoad().length; $('#mineCount').textContent = n ? `（${n}）` : ''; }
+const STYLE_W = { r:'写实', c:'可爱' }, ENTRY_W = { crawl:'满地爬', fly:'起飞', dead:'装死' };
+function fmtTime(ms){ const d = new Date(ms), z = n => String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+function renderMine(){
+  const list = mineLoad(), box = $('#mineList'); box.innerHTML = '';
+  $('#mineEmpty').hidden = list.length > 0; $('#mineN').textContent = list.length ? list.length + ' 件' : '';
+  list.forEach(it => {
+    const el = document.createElement('div'); el.className = 'mine-item';
+    const st = it.r ? `已签收 · 消灭 ${it.r.k} 只${it.r.b ? ' · 本尊被击退' : ''}` : '待签收（或还没把签收单发回来）';
+    el.innerHTML = `<div class="mine-top"><b>→ ${esc(it.t)}</b><span class="mine-meta mono">No.${esc(it.id)} · ${fmtTime(it.at)}</span></div>
+      <div class="mine-meta">${STYLE_W[it.s]||''}·${ENTRY_W[it.e]||''}·${it.g==='f'?'女老大':'男老大'}${it.m ? ' ｜「' + esc(it.m) + '」' : ''}</div>
+      <div class="mine-st ${it.r ? 'done' : 'wait'}">${st}</div>
+      <div class="mine-btns"><button class="btn ghost" data-act="send">再发一次</button>${it.r ? '<button class="btn ghost" data-act="view">看签收单</button>' : ''}<button class="btn ghost" data-act="del">删除</button></div>
+      <div class="toast" role="status"></div>`;
+    const toast = el.querySelector('.toast');
+    el.querySelector('[data-act=send]').onclick = () => { const pre = document.createElement('div'); pre.textContent = it.text; pre.hidden = true; el.appendChild(pre); copyText(it.text, toast, pre); };
+    const v = el.querySelector('[data-act=view]'); if (v) v.onclick = () => showReceipt(it.r);
+    el.querySelector('[data-act=del]').onclick = () => { mineSave(mineLoad().filter(x => x.id !== it.id)); renderMine(); mineCount(); };
+    box.appendChild(el);
+  });
+}
+$('#goMine').onclick = () => { renderMine(); show('mine'); };
+$('#mineMake').onclick = () => show('make');
+$('#mineClear').onclick = () => { if (confirm('清空「我寄出的快递」？只删这台手机上的记录，已经发出去的链接照样能拆。')){ mineSave([]); renderMine(); mineCount(); } };
+mineCount();
+
 $('#doMake').onclick = () => {
   const g = readMake();
   const code = enc('RX', g);
@@ -456,6 +512,8 @@ $('#doMake').onclick = () => {
   $('#sentText').textContent = text;
   $('#sentToast').textContent = '';
   $('#copySent').onclick = () => copyText(text, $('#sentToast'), $('#sentText'));
+  mineSave([{ id:g.id, f:g.f, t:g.t, s:g.s, e:g.e, g:g.g, m:g.m, text, at:Date.now(), r:null }].concat(mineLoad().filter(x => x.id !== g.id)));
+  mineCount();
   show('sent');
 };
 
@@ -967,6 +1025,10 @@ function hitTest(px,py){
   return best;
 }
 
+// iOS Safari 不完全认 touch-action:none，快速连点会被当成「双击放大」。在画布上吃掉 touchend 就不会放大，按钮不受影响。
+cv.addEventListener('touchend', e => { e.preventDefault(); }, { passive:false });
+cv.addEventListener('dblclick', e => e.preventDefault());
+
 cv.addEventListener('pointerdown', e => {
   if (!G || !G.running) return;
   e.preventDefault();
@@ -1211,6 +1273,11 @@ $('#doRlook').onclick = () => {
   const o = dec('QS', $('#fRcode').value);
   if (!o || typeof o.k !== 'number'){ $('#rErr').textContent = '没认出回执码。请把朋友发回的整段消息粘进来，里面有 QS. 开头的一串。'; return; }
   const d = { id: clean(o.id,10), f: clean(o.f,10), t: clean(o.t,10), k: o.k|0, x: o.x|0, b: o.b?1:0, h: o.h|0, ms: +o.ms||0, ti: clean(o.ti,12), r: clean(o.r,40) };
+  const mine = mineLoad(), hit = mine.find(x => x.id === d.id);
+  if (hit){ hit.r = d; mineSave(mine); mineCount(); }
+  showReceipt(d);
+};
+function showReceipt(d){
   $('#rvNo').textContent = 'No.' + d.id;
   $('#rvLine').textContent = `您寄出的蟑螂已送达。收件人 ${d.t} 消灭 ${d.k} 只，` + (d.x ? `有 ${d.x} 只至今下落不明。` : '无一漏网。');
   $('#rvStats').innerHTML = statRows(d);
@@ -1218,7 +1285,7 @@ $('#doRlook').onclick = () => {
   $('#rvReplyWrap').hidden = !d.r; $('#rvReply').textContent = d.r ? `「${d.r}」` : '';
   $('#rvAgain').onclick = () => { $('#fFrom').value = d.f; $('#fTo').value = d.t; $('#fMsg').value=''; show('make'); };
   show('rview');
-};
+}
 
 window.addEventListener('resize', () => {
   if (!G || current !== 'game') return;
