@@ -88,7 +88,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 /* workshop */
 .field{display:flex;flex-direction:column;gap:6px}
 .field label,.field .lab{font-weight:900;font-size:14px}
-input[type=text],textarea{width:100%;font:inherit;border:2px solid var(--ink);border-radius:6px;padding:10px 12px;background:#fff;color:var(--ink)}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;border:2px solid var(--ink);border-radius:6px;padding:10px 12px;background:#fff;color:var(--ink)}
 textarea{resize:vertical;min-height:70px}
 .seg{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:8px}
 .opt{border:2px solid var(--ink);background:#fff;border-radius:6px;padding:10px 8px;text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
@@ -171,8 +171,8 @@ textarea{resize:vertical;min-height:70px}
   <div class="slip">
     <div class="slip-head"><h2>定制工坊</h2><span class="eyebrow">寄件单 · 第1联</span></div>
     <div class="row">
-      <div class="field"><label for="fFrom">寄件人</label><input type="text" id="fFrom" maxlength="10" placeholder="你的名字"></div>
-      <div class="field"><label for="fTo">收件人</label><input type="text" id="fTo" maxlength="10" placeholder="倒霉蛋的名字"></div>
+      <div class="field"><label for="fFrom">寄件人</label><input type="text" id="fFrom" autocomplete="off" maxlength="10" placeholder="你的名字"></div>
+      <div class="field"><label for="fTo">收件人</label><input type="text" id="fTo" autocomplete="off" maxlength="10" placeholder="倒霉蛋的名字"></div>
     </div>
     <div class="field">
       <span class="lab">画风</span>
