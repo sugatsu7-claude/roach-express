@@ -11,9 +11,17 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 </script>
 <title>蟑螂快递</title>
 <meta name="description" content="给朋友寄一箱虚拟蟑螂。整蛊小游戏，可随时退出，无声音。">
-<meta property="og:title" content="蟑螂快递">
-<meta property="og:description" content="你有一个快递待签收。内含活体蟑螂若干（虚拟）。">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="蟑螂快递">
+<meta property="og:url" content="https://sugatsu7-claude.github.io/roach-express/">
+<meta property="og:title" content="📦 你有一个蟑螂快递待签收">
+<meta property="og:description" content="内含活体蟑螂若干（虚拟）。点开拆快递，没有声音，随时可退出。">
+<meta property="og:image" content="https://sugatsu7-claude.github.io/roach-express/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
 /* Layout: one phone-width column on a kraft-cardboard ground; every panel is a thermal-printed courier slip. Single committed look (cardboard world). */
 :root{
@@ -235,6 +243,7 @@ textarea{resize:vertical;min-height:70px}
     <p>把下面整段发给 <b id="sentTo"></b>。对方打开蟑螂快递，点「我有取件码」，粘贴进去就能拆。</p>
     <div class="codebox" id="sentText"></div>
     <button class="btn tape" id="copySent">复制整段</button>
+    <button class="linkish" id="copySentAll" hidden>复制整段文字（发微信时粘贴更完整）</button>
     <div class="toast" id="sentToast" role="status"></div>
     <p class="note">对方打完会拿到一个「回执码」发回给你。到时点首页的「查签收回执」粘贴进去，看看他被整成什么样。</p>
     <button class="btn ghost" data-back>回首页</button>
@@ -324,6 +333,7 @@ textarea{resize:vertical;min-height:70px}
     <div id="replyOut" hidden class="wrap" style="gap:10px">
       <div class="codebox" id="replyText"></div>
       <button class="btn" id="copyReply">复制，发回给 TA</button>
+      <button class="linkish" id="copyReplyAll" hidden>复制整段文字（发微信时粘贴更完整）</button>
       <div class="toast" id="replyToast" role="status"></div>
     </div>
   </div>
@@ -417,12 +427,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 function pageURL(){ return SHARE_URL || location.href.split('#')[0]; }
 
 const canShare = !!navigator.share && matchMedia('(pointer:coarse)').matches;
-if (canShare){ $('#copySent').textContent = '发给 TA（WhatsApp 等）'; $('#copyReply').textContent = '发回给 TA'; }
 async function copyText(text, toastEl, box){
   if (canShare){
-    try{ await navigator.share({ text }); toastEl.textContent = ''; return; }
+    const url = (text.match(/https?:\/\/\S+/) || [])[0], title = text.split('\n')[0];
+    try{ await navigator.share(url ? { title, text: title, url } : { text }); toastEl.textContent = ''; return; }
     catch(e){ if (e && e.name === 'AbortError') return; }
   }
+  return copyPlain(text, toastEl, box);
+}
+async function copyPlain(text, toastEl, box){
   try{ await navigator.clipboard.writeText(text); toastEl.textContent = '已复制，去粘贴给 TA 吧'; }
   catch(e){
     const r = document.createRange(); r.selectNodeContents(box);
@@ -502,6 +515,7 @@ $('#goMine').onclick = () => { renderMine(); show('mine'); };
 $('#mineMake').onclick = () => show('make');
 $('#mineClear').onclick = () => { if (confirm('清空「我寄出的快递」？只删这台手机上的记录，已经发出去的链接照样能拆。')){ mineSave([]); renderMine(); mineCount(); } };
 mineCount();
+if (canShare){ $('#copySent').textContent = '发给 TA（WhatsApp / 微信…）'; $('#copyReply').textContent = '发回给 TA'; $('#copySentAll').hidden = false; $('#copyReplyAll').hidden = false; }
 
 $('#doMake').onclick = () => {
   const g = readMake();
@@ -512,6 +526,7 @@ $('#doMake').onclick = () => {
   $('#sentText').textContent = text;
   $('#sentToast').textContent = '';
   $('#copySent').onclick = () => copyText(text, $('#sentToast'), $('#sentText'));
+  $('#copySentAll').onclick = () => copyPlain(text, $('#sentToast'), $('#sentText'));
   mineSave([{ id:g.id, f:g.f, t:g.t, s:g.s, e:g.e, g:g.g, m:g.m, text, at:Date.now(), r:null }].concat(mineLoad().filter(x => x.id !== g.id)));
   mineCount();
   show('sent');
@@ -1260,6 +1275,7 @@ $('#doReply').onclick = () => {
   const text = `📮 ${lastStats.f}，你寄的蟑螂快递已签收。\n${lineFor(lastStats)}\n\n点开看签收单 👉 ${pageURL()}#${code}\n\n回执码：${code}`;
   $('#replyText').textContent = text; $('#replyOut').hidden = false; $('#replyToast').textContent='';
   $('#copyReply').onclick = () => copyText(text, $('#replyToast'), $('#replyText'));
+  $('#copyReplyAll').onclick = () => copyPlain(text, $('#replyToast'), $('#replyText'));
 };
 $('#doAgain').onclick = () => startPlay(false);
 $('#doEdit').onclick = () => show('make'); // 试玩后回定制工坊，填过的内容都还在
