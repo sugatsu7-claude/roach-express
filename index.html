@@ -121,7 +121,8 @@ textarea{resize:vertical;min-height:70px}
 .unbox.open .tapeband{animation:rip .35s forwards}
 @keyframes lidoff{to{transform:translate(-60px,-160px) rotate(-70deg);opacity:0}}
 @keyframes rip{to{clip-path:inset(0 0 100% 0)}}
-.unbox p{color:var(--paper);font-family:var(--f-display);font-size:20px}
+.unbox p{color:var(--paper);font-family:var(--f-display);font-size:20px;margin:0;padding:0 28px;text-align:center;line-height:1.4}
+.unbox p.from{font-family:var(--f-body);font-size:15px;font-weight:700;opacity:.85;margin-top:-6px}
 
 /* result */
 .stats{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:15px}
@@ -272,6 +273,7 @@ textarea{resize:vertical;min-height:70px}
         <div class="label"><b>内含：活体</b><div class="barcode"></div></div>
       </div>
       <p id="unboxMsg"></p>
+      <p class="from" id="unboxFrom"></p>
     </div>
   </div>
 </section>
@@ -306,6 +308,7 @@ textarea{resize:vertical;min-height:70px}
 
   <div class="slip">
     <button class="btn tape" id="doRevenge">📦 反寄一箱回去</button>
+    <button class="btn ghost" id="doEdit" hidden>✏️ 回去改改</button>
     <div class="row">
       <button class="btn ghost" id="doAgain">再打一局</button>
       <button class="btn ghost" data-back>回首页</button>
@@ -642,8 +645,9 @@ const stage = $('#stage'), cv = $('#cv');
 function startPlay(low){
   show('game');
   const style = low ? 'c' : gift.s;
-  const msg = gift.m ? `「${gift.m}」—— ${gift.f}` : `${gift.f} 给你寄了点东西`;
-  $('#unboxMsg').textContent = msg;
+  $('#unboxMsg').textContent = gift.m ? `「${gift.m}」` : `${gift.f} 给你寄了点东西`;
+  $('#unboxFrom').textContent = gift.m ? `—— ${gift.f}` : '';
+  $('#unboxFrom').hidden = !gift.m;
   const ub = $('#unbox'); ub.hidden = false; ub.classList.remove('open');
   $('#hudT').textContent = '⏱ 22.0'; $('#hudK').textContent = '消灭 0';
   setupGame({ style, entry: low ? (gift.e==='fly'?'crawl':gift.e) : gift.e, from: gift.f, low });
@@ -1087,6 +1091,7 @@ function finish(quit){
   $('#replyTo').textContent = gift.f;
   $('#replyOut').hidden = true; $('#fReply').value=''; chosen=''; buildChips();
   $('#doRevenge').textContent = mode==='gift' ? `📦 反寄一箱给 ${gift.f}` : (mode==='preview' ? '📦 满意，生成取件码' : '📦 寄一箱给朋友');
+  $('#doEdit').hidden = mode !== 'preview';
   show('result');
 }
 
@@ -1098,6 +1103,7 @@ $('#doReply').onclick = () => {
   $('#copyReply').onclick = () => copyText(text, $('#replyToast'), $('#replyText'));
 };
 $('#doAgain').onclick = () => startPlay(false);
+$('#doEdit').onclick = () => show('make'); // 试玩后回定制工坊，填过的内容都还在
 $('#doRevenge').onclick = () => {
   if (mode === 'preview'){ $('#doMake').click(); return; }
   if (mode === 'gift'){ $('#fFrom').value = gift.t==='朋友'?'':gift.t; $('#fTo').value = gift.f==='神秘人'?'':gift.f; $('#fMsg').value = '礼尚往来。'; }
