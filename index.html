@@ -197,7 +197,7 @@ textarea{resize:vertical;min-height:70px}
       </div>
     </div>
     <div class="field"><label for="fMsg">附言（拆箱时显示）</label><textarea id="fMsg" maxlength="40" placeholder="例：上次你吃我薯条，这是利息。"></textarea></div>
-    <p class="note">游戏最后会出一只 BOSS，名字是「寄件人本尊」。是的，就是你。</p>
+    <p class="note">游戏最后，寄件人本尊会亲自登场：墨镜、风衣、自带金光。是的，就是你（帅的那种）。</p>
     <button class="btn tape" id="doMake">生成取件码</button>
     <button class="linkish" id="doPreview">先预览一下我寄的这箱 →</button>
     <button class="linkish" data-back>← 返回首页</button>
@@ -665,12 +665,160 @@ function setupGame(cfg){
         st:{k:0,x:0,b:0,taps:0,hits:0,face:0,fast:99}, next:0.4, boss:false, running:false, raf:0, last:0, flash:0 };
 }
 
+/* BOSS:BEGIN */
+// 寄件人本尊（BOSS）：墨镜、刺猬头、黑色长风衣、蟑螂快递黄围巾，腋下夹一箱快递。不是蟑螂。
+// 写成 ES5（小红书版基线 Chrome 61 也能直接用）。web/build 和 xhs 都从这里拷：改这里，再跑 node sync-boss.mjs。
+// 原点 = 角色中心；L = 身高基准（脚在 +0.52L，发尖在约 -0.67L）。face = 1 朝右，-1 朝左。
+function drawShades(c, u, cracked, glint) {
+  c.fillStyle = '#0c0c10';
+  c.beginPath();
+  c.moveTo(-0.11 * u, -0.035 * u); c.lineTo(-0.01 * u, -0.035 * u);
+  c.quadraticCurveTo(-0.01 * u, 0.045 * u, -0.06 * u, 0.04 * u);
+  c.quadraticCurveTo(-0.11 * u, 0.035 * u, -0.11 * u, -0.035 * u);
+  c.moveTo(0.015 * u, -0.035 * u); c.lineTo(0.12 * u, -0.035 * u);
+  c.quadraticCurveTo(0.12 * u, 0.035 * u, 0.07 * u, 0.04 * u);
+  c.quadraticCurveTo(0.015 * u, 0.045 * u, 0.015 * u, -0.035 * u);
+  c.fill();
+  c.strokeStyle = '#0c0c10'; c.lineWidth = 0.018 * u;
+  c.beginPath(); c.moveTo(-0.01 * u, -0.028 * u); c.lineTo(0.015 * u, -0.028 * u); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.008 * u;
+  c.beginPath(); c.moveTo(-0.095 * u, -0.02 * u); c.lineTo(-0.035 * u, -0.02 * u); c.stroke();
+  c.beginPath(); c.moveTo(0.03 * u, -0.02 * u); c.lineTo(0.09 * u, -0.02 * u); c.stroke();
+  if (glint >= 0 && glint < 1) {
+    var gx = -0.12 * u + glint * 0.26 * u;
+    c.save(); c.beginPath(); c.rect(-0.11 * u, -0.035 * u, 0.23 * u, 0.08 * u); c.clip();
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.02 * u;
+    c.beginPath(); c.moveTo(gx, 0.05 * u); c.lineTo(gx + 0.05 * u, -0.05 * u); c.stroke();
+    c.restore();
+  }
+  if (cracked) {
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.007 * u;
+    c.beginPath(); c.moveTo(0.04 * u, -0.033 * u); c.lineTo(0.06 * u, -0.005 * u); c.lineTo(0.045 * u, 0.012 * u); c.lineTo(0.075 * u, 0.035 * u);
+    c.moveTo(0.06 * u, -0.005 * u); c.lineTo(0.1 * u, -0.012 * u); c.stroke();
+  }
+}
+
+function drawBoss(c, L, ph, t, hitT, hp, face) {
+  var u = L, i, k;
+  var bob = -Math.abs(Math.sin(ph)) * 0.03 * u;
+  var jx = hitT > 0 ? Math.sin(t * 90) * 0.035 * u * (hitT / 0.3) : 0;
+  c.save();
+  // 金色气场
+  var pulse = 0.85 + Math.sin(t * 4) * 0.15;
+  var gr = c.createRadialGradient(0, -0.05 * u, 0.1 * u, 0, -0.05 * u, 0.78 * u * pulse);
+  gr.addColorStop(0, 'rgba(255,214,77,.5)'); gr.addColorStop(1, 'rgba(255,214,77,0)');
+  c.fillStyle = gr; c.beginPath(); c.arc(0, -0.05 * u, 0.78 * u * pulse, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 0.55 * u, 0.3 * u, 0.07 * u, 0, 0, Math.PI * 2); c.fill();
+  c.translate(jx, bob); c.scale(face, 1);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  var sw = Math.sin(ph);
+
+  // 围巾尾巴，往身后飘
+  c.fillStyle = '#f1c232'; c.strokeStyle = '#b8870c'; c.lineWidth = 0.012 * u;
+  c.beginPath(); c.moveTo(-0.06 * u, -0.17 * u);
+  for (i = 0; i <= 8; i++) { k = i / 8; c.lineTo(-0.06 * u - k * 0.52 * u, -0.18 * u + Math.sin(t * 10 - k * 4) * 0.07 * u * k); }
+  for (i = 8; i >= 0; i--) { k = i / 8; c.lineTo(-0.06 * u - k * 0.52 * u, -0.08 * u - k * 0.07 * u + Math.sin(t * 10 - k * 4) * 0.07 * u * k); }
+  c.closePath(); c.fill(); c.stroke();
+
+  // 腿：后腿先画
+  function leg(s, col) {
+    var hx = 0.02 * u, fx = hx + Math.sin(s * 0.5) * 0.24 * u, fy = 0.5 * u - Math.max(0, -Math.cos(s * 0.5 + 1.2)) * 0.02 * u;
+    c.strokeStyle = col; c.lineWidth = 0.095 * u;
+    c.beginPath(); c.moveTo(hx, 0.2 * u); c.lineTo(fx, fy); c.stroke();
+    c.fillStyle = '#0b0b0e'; c.beginPath(); c.ellipse(fx + 0.045 * u, fy + 0.02 * u, 0.085 * u, 0.04 * u, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(fx + 0.07 * u, fy + 0.005 * u, 0.025 * u, 0.01 * u, 0, 0, Math.PI * 2); c.fill();
+  }
+  leg(-sw * 1.6, '#101016');
+  // 后手臂（甩动）
+  c.strokeStyle = '#1b1b22'; c.lineWidth = 0.08 * u;
+  c.beginPath(); c.moveTo(-0.1 * u, -0.08 * u); c.lineTo(-0.1 * u - sw * 0.12 * u, 0.12 * u); c.stroke();
+  leg(sw * 1.6, '#1a1a22');
+
+  // 风衣：下摆随步子往后摆
+  var flare = 0.04 * u + Math.abs(sw) * 0.04 * u;
+  c.fillStyle = '#25252e'; c.strokeStyle = '#0d0d12'; c.lineWidth = 0.014 * u;
+  c.beginPath();
+  c.moveTo(-0.16 * u, -0.13 * u); c.lineTo(0.15 * u, -0.13 * u);
+  c.quadraticCurveTo(0.2 * u, 0.1 * u, 0.2 * u, 0.32 * u);
+  c.lineTo(-0.2 * u - flare, 0.34 * u);
+  c.quadraticCurveTo(-0.2 * u, 0.1 * u, -0.16 * u, -0.13 * u);
+  c.closePath(); c.fill(); c.stroke();
+  // 衬衫 V 领 + 领带
+  c.fillStyle = '#f4f1ea'; c.beginPath(); c.moveTo(-0.02 * u, -0.13 * u); c.lineTo(0.1 * u, -0.13 * u); c.lineTo(0.05 * u, 0.04 * u); c.closePath(); c.fill();
+  c.fillStyle = '#d2342a'; c.beginPath(); c.moveTo(0.035 * u, -0.12 * u); c.lineTo(0.065 * u, -0.12 * u); c.lineTo(0.06 * u, 0.0); c.lineTo(0.05 * u, 0.025 * u); c.lineTo(0.04 * u, 0.0); c.closePath(); c.fill();
+  // 翻领
+  c.strokeStyle = '#3a3a46'; c.lineWidth = 0.012 * u;
+  c.beginPath(); c.moveTo(-0.03 * u, -0.13 * u); c.lineTo(0.05 * u, 0.06 * u); c.lineTo(0.11 * u, -0.13 * u); c.stroke();
+  // 金扣子
+  c.fillStyle = '#f1c232';
+  c.beginPath(); c.arc(0.07 * u, 0.12 * u, 0.014 * u, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(0.075 * u, 0.2 * u, 0.014 * u, 0, Math.PI * 2); c.fill();
+  // 围巾结
+  c.fillStyle = '#f1c232'; c.strokeStyle = '#b8870c'; c.lineWidth = 0.012 * u;
+  c.beginPath(); c.ellipse(0.0, -0.14 * u, 0.15 * u, 0.045 * u, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+
+  // 头
+  var hx = 0.03 * u, hy = -0.33 * u, hr = 0.19 * u;
+  c.fillStyle = '#f6d5b8'; c.strokeStyle = '#3a2a1e'; c.lineWidth = 0.012 * u;
+  c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(hx - 0.12 * u, hy + 0.01 * u, 0.035 * u, 0.045 * u, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+  // 刺猬头（往后梳，发尖随风抖）
+  var sway = Math.sin(t * 6) * 0.012 * u;
+  var hair = [[-0.2, 0.0], [-0.32, -0.1], [-0.21, -0.13], [-0.33, -0.26], [-0.15, -0.22], [-0.2, -0.37], [-0.02, -0.25], [0.02, -0.34], [0.1, -0.21], [0.22, -0.23], [0.2, -0.1], [0.11, -0.1], [0.02, -0.07], [-0.08, -0.06], [-0.12, 0.02]];
+  c.fillStyle = '#17171c'; c.beginPath();
+  for (i = 0; i < hair.length; i++) {
+    var p = hair[i], tip = (i % 2 === 1) ? sway : 0;
+    c.lineTo(hx + p[0] * u + tip, hy + p[1] * u);
+  }
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.01 * u;
+  c.beginPath(); c.moveTo(hx - 0.1 * u, hy - 0.16 * u); c.lineTo(hx + 0.04 * u, hy - 0.2 * u); c.stroke();
+  // 墨镜：被拍时歪掉，残血时裂开，隔一会儿闪一道光
+  c.save(); c.translate(hx + 0.06 * u, hy + 0.005 * u); c.rotate(hitT > 0 ? -0.35 * (hitT / 0.3) : 0);
+  drawShades(c, u, hp <= 2, ((t % 2.6) - 0.2) / 0.35);
+  c.restore();
+  // 邪魅一笑
+  c.strokeStyle = '#3a2a1e'; c.lineWidth = 0.014 * u;
+  c.beginPath(); c.moveTo(hx + 0.04 * u, hy + 0.1 * u); c.quadraticCurveTo(hx + 0.1 * u, hy + 0.125 * u, hx + 0.145 * u, hy + 0.075 * u); c.stroke();
+
+  // 前手臂夹着一箱快递
+  c.fillStyle = '#c99f68'; c.strokeStyle = '#7a5528'; c.lineWidth = 0.012 * u;
+  c.save(); c.translate(0.2 * u, 0.06 * u); c.rotate(-0.12);
+  c.fillRect(-0.09 * u, -0.08 * u, 0.2 * u, 0.15 * u); c.strokeRect(-0.09 * u, -0.08 * u, 0.2 * u, 0.15 * u);
+  c.fillStyle = '#f1c232'; c.fillRect(-0.01 * u, -0.08 * u, 0.04 * u, 0.15 * u);
+  c.fillStyle = '#fbf8f0'; c.fillRect(0.045 * u, -0.005 * u, 0.055 * u, 0.04 * u);
+  c.restore();
+  c.strokeStyle = '#1b1b22'; c.lineWidth = 0.08 * u;
+  c.beginPath(); c.moveTo(0.11 * u, -0.08 * u); c.lineTo(0.14 * u, 0.04 * u); c.lineTo(0.24 * u, 0.02 * u); c.stroke();
+  c.fillStyle = '#f6d5b8'; c.beginPath(); c.arc(0.26 * u, 0.02 * u, 0.035 * u, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+// 本尊被击退：一团烟，地上留下墨镜。s = {x, y, L, t}
+function drawPoof(c, s) {
+  var u = s.L, a = Math.min(1, (6 - s.t) / 2), i;
+  c.save(); c.translate(s.x, s.y);
+  if (s.t < 1) {
+    for (i = 0; i < 9; i++) {
+      var an = i / 9 * Math.PI * 2, d = (0.1 + s.t * 0.5) * u;
+      c.fillStyle = 'rgba(235,230,220,' + (0.85 * (1 - s.t)).toFixed(3) + ')';
+      c.beginPath(); c.arc(Math.cos(an) * d, Math.sin(an) * d * 0.8 - 0.05 * u, (0.16 + s.t * 0.12) * u, 0, Math.PI * 2); c.fill();
+    }
+  }
+  c.globalAlpha = a;
+  c.translate(0, 0.46 * u); c.rotate(0.25);
+  drawShades(c, u * 1.1, true, -1);
+  c.restore();
+}
+/* BOSS:END */
+
 function baseL(){ return G.cfg.style==='c' ? G.unit*0.13 : G.unit*0.12; }
 
 function spawn(opt={}){
   const {w,h} = G; const L = opt.L || baseL()*(0.85+Math.random()*0.35);
   let x,y,a;
   if (opt.center){ x=w/2; y=h/2; a=Math.random()*Math.PI*2; }
+  else if (opt.boss){ const left = Math.random()<0.5; x = left ? -L*0.35 : w+L*0.35; y = h*0.55; a = left ? 0 : Math.PI; }
   else {
     const e = Math.random()*4|0, m = L;
     if (e===0){ x=Math.random()*w; y=-m; } else if (e===1){ x=w+m; y=Math.random()*h; }
@@ -682,12 +830,12 @@ function spawn(opt={}){
   const r = { x,y,a,L, sp: opt.boss ? G.unit*0.13 : spd, ph: Math.random()*9, turn:0, state:'walk',
     entered: !!opt.center, enterT: G.t, pause:0, boss: !!opt.boss, hp: opt.boss?6:1,
     canFly: G.cfg.entry==='fly' && !opt.boss && Math.random()<0.45, flyAt: 1.2 + Math.random()*2.5, flyT:0, born:G.t,
-    canFake: G.cfg.entry==='dead' && !opt.boss && Math.random()<0.55, faked:false, deadT:0, boost:1 };
+    canFake: G.cfg.entry==='dead' && !opt.boss && Math.random()<0.55, faked:false, deadT:0, boost:1, hitT:0 };
   if (opt.center) r.sp *= 0.35;
   G.roaches.push(r); return r;
 }
 
-function addFloat(x,y,text,color){ G.floats.push({x,y,text,color:color||'#fff',t:0}); }
+function addFloat(x,y,text,color){ const m = Math.min(G.w/2, G.unit*0.22); G.floats.push({x: Math.max(m, Math.min(G.w - m, x)), y: Math.max(60, y), text, color:color||'#fff', t:0}); }
 function addSplat(r){
   const n = 13, pts = [];
   for (let i=0;i<n;i++) pts.push(r.L*(0.25+Math.random()*0.25));
@@ -697,22 +845,27 @@ function addSplat(r){
 
 function kill(r){
   G.roaches.splice(G.roaches.indexOf(r),1);
-  addSplat(r);
+  if (r.boss) G.splats.push({poof:true, x:r.x, y:r.y, L:r.L, t:0}); else addSplat(r);
   G.st.k++;
   if (r.entered) G.st.fast = Math.min(G.st.fast, Math.max(0.15, G.t - r.enterT));
-  if (r.boss){ G.st.b = 1; addFloat(r.x, r.y-r.L*0.6, `${G.cfg.from}本尊 已伏法`, '#ffd34d'); }
+  if (r.boss){ G.st.b = 1; addFloat(r.x, r.y-r.L*0.75, `${G.cfg.from}本尊 被击退`, '#ffd34d'); addFloat(r.x, r.y-r.L*0.3, '我还会回来的 😎', '#fff6d8'); }
   else addFloat(r.x, r.y-r.L*0.4, G.cfg.style==='c' ? '啾！' : ['啪！','咔嚓','噗叽'][Math.random()*3|0], G.cfg.style==='c'?'#ff5c8a':'#fff6d8');
   $('#hudK').textContent = '消灭 ' + G.st.k;
 }
 
+const BOSS_LINES = ['就这？', '墨镜歪了！', '小弟，上！', '有点东西', '你认真的？'];
+
 function hitTest(px,py){
+  // 画在上面的先被拍到：飞起来的 > 本尊 > 地上爬的
+  let best = null, bestLayer = -1;
   for (let i=G.roaches.length-1;i>=0;i--){
     const r = G.roaches[i];
     const z = r.state==='fly' ? 1 + Math.min(1, r.flyT/1.4)*2.2 : 1;
     const rad = Math.max(28, r.L*0.6*z);
-    if ((px-r.x)**2 + (py-r.y)**2 < rad*rad) return r;
+    const layer = r.state==='fly' ? 2 : (r.boss ? 1 : 0);
+    if ((px-r.x)**2 + (py-r.y)**2 < rad*rad && layer > bestLayer){ best = r; bestLayer = layer; }
   }
-  return null;
+  return best;
 }
 
 cv.addEventListener('pointerdown', e => {
@@ -725,9 +878,9 @@ cv.addEventListener('pointerdown', e => {
   if (!r) return;
   G.st.hits++;
   if (r.boss){
-    r.hp--; r.L *= 0.9;
+    r.hp--; r.hitT = 0.3;
     if (r.hp <= 0) kill(r);
-    else { addFloat(r.x, r.y-r.L*0.6, `-1 还剩${r.hp}`, '#ffd34d'); const m = spawn({L: baseL()*0.8}); m.x=r.x; m.y=r.y; m.entered=true; m.enterT=G.t; m.a=Math.random()*Math.PI*2; }
+    else { addFloat(r.x, r.y-r.L*0.75, BOSS_LINES[(5 - r.hp) % BOSS_LINES.length], '#ffd34d'); const m = spawn({L: baseL()*0.8}); m.x=r.x; m.y=r.y; m.entered=true; m.enterT=G.t; m.a=Math.random()*Math.PI*2; }
     return;
   }
   if (r.state==='walk' && r.canFake && !r.faked){
@@ -754,6 +907,7 @@ function update(dt){
 
   for (let i=G.roaches.length-1;i>=0;i--){
     const r = G.roaches[i];
+    if (r.hitT) r.hitT = Math.max(0, r.hitT - dt);
     if (r.state === 'dead'){
       r.ph += dt*6; r.deadT -= dt;
       if (r.deadT <= 0){ r.state='walk'; r.boost = 1.8; addFloat(r.x, r.y-r.L*0.5, '诈尸！', '#ffb347'); }
@@ -802,6 +956,7 @@ function drawFrame(){
   c.setTransform(dpr,0,0,dpr,0,0);
   for (const s of G.splats){
     const a = Math.min(1, (6 - s.t)/2);
+    if (s.poof){ drawPoof(c, s); continue; }
     c.save(); c.globalAlpha = a; c.translate(s.x,s.y); c.rotate(s.a);
     if (s.style === 'c'){
       const k = Math.min(1, s.t*4);
@@ -832,22 +987,27 @@ function drawFrame(){
     c.restore();
   }
   // shadows + roaches (fliers drawn last)
-  const order = G.roaches.slice().sort((a,b) => (a.state==='fly') - (b.state==='fly'));
+  const layer = r => r.state==='fly' ? 2 : (r.boss ? 1 : 0);
+  const order = G.roaches.slice().sort((a,b) => layer(a) - layer(b));
   for (const r of order){
     const z = r.state==='fly' ? 1 + Math.min(1, r.flyT/1.4)*2.2 : 1;
     c.save(); c.translate(r.x, r.y);
+    if (r.boss){ drawBoss(c, r.L, r.ph, G.t, r.hitT, r.hp, Math.cos(r.a) >= 0 ? 1 : -1); c.restore(); }
+    else {
     if (r.state !== 'fly'){
       c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(r.L*0.02, r.L*0.08, r.L*0.45, r.L*0.24, r.a, 0, Math.PI*2); c.fill();
     }
     c.rotate(r.a); c.scale(z,z);
     drawRoach(c, G.cfg.style, r.L, r.ph, r.state, Math.sin(r.ph));
     c.restore();
+    }
     if (r.boss){
       c.save(); c.font = `900 ${Math.round(G.unit*0.04)}px "Noto Sans SC",sans-serif`; c.textAlign='center';
       const label = `${G.cfg.from}本尊 ${'❤'.repeat(r.hp)}`;
       const tw = c.measureText(label).width + 16;
-      c.fillStyle='rgba(33,24,16,.8)'; c.fillRect(r.x-tw/2, r.y - r.L*0.75 - 22, tw, 24);
-      c.fillStyle='#f1c232'; c.fillText(label, r.x, r.y - r.L*0.75 - 4);
+      const lx = Math.max(tw/2 + 4, Math.min(G.w - tw/2 - 4, r.x)), ly = Math.max(70, r.y - r.L*0.75);
+      c.fillStyle='rgba(33,24,16,.8)'; c.fillRect(lx-tw/2, ly - 22, tw, 24);
+      c.fillStyle='#f1c232'; c.fillText(label, lx, ly - 4);
       c.restore();
     }
   }
@@ -892,7 +1052,7 @@ function titleFor(s, quit){
 function statRows(o){
   const rows = [['消灭', o.k + ' 只'], ['逃跑 / 下落不明', o.x + ' 只']];
   if (o.h) rows.push(['被糊脸', o.h + ' 次']);
-  rows.push([`${o.f}本尊`, o.b ? '已伏法' : '逍遥法外']);
+  rows.push([`${o.f}本尊`, o.b ? '已被击退' : '逍遥法外']);
   if (o.ms && o.ms < 99) rows.push(['最快一拍', o.ms.toFixed(2) + ' 秒']);
   return rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
 }
