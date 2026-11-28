@@ -9,13 +9,12 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
   document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
 }
 </script>
-<title>蟑螂快递</title>
-<meta name="description" content="给朋友寄一箱虚拟蟑螂。整蛊小游戏，可随时退出，无声音。">
+<title>📦 快递待签收</title>
+<meta name="description" content="寄件人还留了一句话。里面是什么？拆了才知道。">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="蟑螂快递">
 <meta property="og:url" content="https://sugatsu7-claude.github.io/roach-express/">
-<meta property="og:title" content="📦 你有一个蟑螂快递待签收">
-<meta property="og:description" content="内含活体蟑螂若干（虚拟）。点开拆快递，没有声音，随时可退出。">
+<meta property="og:title" content="📦 你有一个快递待签收">
+<meta property="og:description" content="寄件人还留了一句话。里面是什么？拆了才知道。">
 <meta property="og:image" content="https://sugatsu7-claude.github.io/roach-express/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -520,7 +519,7 @@ if (canShare){ $('#copySent').textContent = '发给 TA（WhatsApp / 微信…）
 $('#doMake').onclick = () => {
   const g = readMake();
   const code = enc('RX', g);
-  const text = `📦 ${g.t}，你有一个来自「${g.f}」的快递待签收\n内含活体蟑螂若干（虚拟，可随时退出）\n\n点开直接拆 👉 ${pageURL()}#${code}\n\n（链接打不开的话，复制下面的取件码，到网页首页点「我收到了」粘进去）\n取件码：${code}`;
+  const text = `📦 ${g.t}，你有一个来自「${g.f}」的快递待签收\n里面是什么？拆了才知道 😏\n\n点开直接拆 👉 ${pageURL()}#${code}\n\n（链接打不开的话，复制下面的取件码，到网页首页点「我收到了」粘进去）\n取件码：${code}`;
   $('#sentNo').textContent = 'No.' + g.id;
   $('#sentTo').textContent = g.t;
   $('#sentText').textContent = text;
